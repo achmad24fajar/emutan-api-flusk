@@ -11,6 +11,7 @@ bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 _DUMMY_HASH = generate_password_hash("DummyKu123")
 
 def _issue_token(user_id):
+    # token response
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
