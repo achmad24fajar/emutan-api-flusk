@@ -43,7 +43,18 @@ def create_app(config_class=Config):
     with app.app_context():
         db.create_all()
 
+    @app.cli.command("send-deletion-reminders")
+    def send_deletion_reminders_command():
+        from jobs import send_deletion_reminders
+        print(f"{send_deletion_reminders()} pengingat dikirim")
+
+    @app.cli.command("run-scheduled-deletions")
+    def run_secheduled_deletions_command():
+        from jobs import run_scheduled_deletions
+        print(f"{run_scheduled_deletions()} diraktori dihapus")
+
     return app
 
 if __name__ == "__main__":
-    create_app().run(debug=True, port=8080)
+    debug = os.environ.get("ENV", "local") == "local"
+    create_app().run(debug=debug, port=8080)

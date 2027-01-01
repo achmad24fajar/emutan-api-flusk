@@ -54,7 +54,7 @@ def create_note():
     db.session.commit()
     return jsonify(_to_dict(n)), 201
 
-@bp.patch("/<int:note_id")
+@bp.patch("/<int:note_id>")
 @login_required
 def update_note(note_id):
     n = _find_owned(note_id)

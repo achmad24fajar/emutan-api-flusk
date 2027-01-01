@@ -73,7 +73,7 @@ class DeletionAuditLog(db.Model):
     __tablename__ = "deletion_autdit_logs"
 
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.COlumn(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     directory_id = db.Column(db.Integer, nullable=False)
     note_count = db.Column(db.Integer, nullable=False)
     trigger_type = db.Column(db.Enum(DeletionTrigger), nullable=False)
@@ -109,7 +109,7 @@ class ShareLink(db.Model):
     __tablename__ = "share_links"
 
     id = db.Column(db.Integer, primary_key=True)
-    note_id = db.Column(db.Integer, db.ForeignKey("noted.id", ondelete="CASCADE"), nullable=False)
+    note_id = db.Column(db.Integer, db.ForeignKey("notes.id", ondelete="CASCADE"), nullable=False)
     token = db.Column(db.String(64), unique=True, nullable=False)
     expires_at = db.Column(db.DateTime)
     revoked_at = db.Column(db.DateTime)

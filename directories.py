@@ -2,6 +2,8 @@ from flask import Blueprint, request, jsonify, g
 from extensions import db
 from models import Directory, DeletionAuditLog, DeletionTrigger, Note
 from auth import login_required
+from datetime import datetime, timezone
+from helpers import _descendants
 
 bp = Blueprint("directories", __name__, url_prefix="/api/directories")
 
@@ -17,22 +19,6 @@ def _to_dict(d):
 
 def _find_owned(dir_id):
     return Directory.query.filter_by(id=dir_id, owner_id=g.user_id).first()
-
-def _descendants(root):
-    all_dirs = Directory.query.filter_by(owner_id=g.user_id)
-    children_of = {}
-    for d in all_dirs:
-        if d.parent_id is not None:
-            children_of.setdefault(d.parent_id, []).append(d)
-
-    result = []
-    stack = [root]
-    while stack:
-        current = stack.pop()
-        for child in children_of.get(current.id, []):
-            result.append(child)
-            stack.append(child)
-    return result
 
 @bp.get("")
 @login_required
@@ -95,7 +81,7 @@ def update_directory(dir_id):
     if body.get("isPrivate") is True:
         d.make_private()
     if d.is_private:
-        for child in _descendants(d):
+        for child in _descendants(d, g.user_id):
             child.make_private()
 
     db.session.commit()
@@ -108,12 +94,44 @@ def delete_directory(dir_id):
     if d is None:
         return jsonify(error="Direktori tidak ditemukan"), 404
 
-    ids = [d.id] + [child.id for child in _descendants(d)]
+    ids = [d.id] + [child.id for child in _descendants(d, g.user_id)]
     note_count = Note.query.filter(Note.directory_id.in_(ids)).count()
 
     db.session.delete(d)
     db.session.add(DeletionAuditLog(
         user_id=g.user_id, directory_id=dir_id, note_count=note_count, trigger_type=DeletionTrigger.MANUAL
     ))
+    db.session.commit()
+    return "", 204
+
+@bp.put("/<int:dir_id>/deletion-schedule")
+@login_required
+def schedule_deletion(dir_id):
+    d = _find_owned(dir_id)
+    if d is None:
+        return jsonify(error="Direktori tidak ditemukan"), 404
+
+    body = request.get_json(silent=True) or {}
+    if not body.get("deleteAt"):
+        return jsonify(error="deleteAt wajib diisi"), 400
+    try:
+        delete_at = datetime.fromisoformat(body["deleteAt"])
+    except ValueError:
+        return jsonify(error="deleteAt harus format ISO 8601, contoh 2027-01-15T00:00:00+07:00"), 400
+
+    if delete_at <- datetime.now(timezone.utc):
+        return jsonify(error="deleteAt harus di masa depan"), 400
+
+    d.schedule_deletion(delete_at)
+    db.session.commit()
+    return jsonify(_to_dict(d))
+
+@bp.delete("/<int:dir_id>/deletion-schedule")
+@login_required
+def cancel_deletion(dir_id):
+    d = _find_owned(dir_id)
+    if d is None:
+        return jsonify(error="Direktori tidak ditemukan"), 404
+    d.cancel_deletion()
     db.session.commit()
     return "", 204
