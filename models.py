@@ -5,6 +5,19 @@ from extensions import db
 def now():
     return datetime.now(timezone.utc)
 
+class UTCDateTime(db.TypeDecorator):
+    """Simpan sebagai UTC, baca kembali dengan timezone (SQLite membuang tzinfo)."""
+    impl = db.DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and value.tzinfo is not None:
+            value = value.astimezone(timezone.utc).replace(tzinfo=None)
+        return value
+
+    def process_result_value(self, value, dialect):
+        return value.replace(tzinfo=timezone.utc) if value is not None else None
+
 class User(db.Model):
     __tablename__ = "users"
 
@@ -13,7 +26,7 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     name = db.Column(db.String(100), nullable=False)
     timezone = db.Column(db.String(50), nullable=False, default="Asia/Jakarta")
-    created_at = db.Column(db.DateTime, default=now)
+    created_at = db.Column(UTCDateTime, default=now)
 
 class UserPreference(db.Model):
     __tablename__ = "user_preferences"
@@ -35,17 +48,17 @@ class Directory(db.Model):
     parent_id = db.Column(db.Integer, db.ForeignKey("directories.id", ondelete="CASCADE"))
     name = db.Column(db.String(100), nullable=False)
     is_private = db.Column(db.Boolean, nullable=False, default=False)
-    delete_at = db.Column(db.DateTime)
-    reminder_sent_at = db.Column(db.DateTime)
-    created_at = db.Column(db.DateTime, default=now)
-    updated_at = db.Column(db.DateTime, default=now, onupdate=now)
+    delete_at = db.Column(UTCDateTime)
+    reminder_sent_at = db.Column(UTCDateTime)
+    created_at = db.Column(UTCDateTime, default=now)
+    updated_at = db.Column(UTCDateTime, default=now, onupdate=now)
 
     owner = db.relationship("User")
-    parent = db.relationship("Directory", remote_side=[id], backref="children")
+    parent = db.relationship("Directory", remote_side=[id], backref=db.backref("children", cascade="all, delete"))
 
     @staticmethod
     def create(owner, parent, name, is_private):
-        d = Directory(owner, parent=parent, name=name)
+        d = Directory(owner=owner, parent=parent, name=name)
         d.is_private = is_private or (parent is not None and parent.is_private)
         return d
 
@@ -77,7 +90,7 @@ class DeletionAuditLog(db.Model):
     directory_id = db.Column(db.Integer, nullable=False)
     note_count = db.Column(db.Integer, nullable=False)
     trigger_type = db.Column(db.Enum(DeletionTrigger), nullable=False)
-    deleted_at = db.Column(db.DateTime, default=now)
+    deleted_at = db.Column(UTCDateTime, default=now)
 
 class NoteType(enum.Enum):
     DIARY = "DIARY"
@@ -94,8 +107,8 @@ class Note(db.Model):
     title = db.Column(db.String(200), nullable=False)
     content = db.Column(db.Text, nullable=False)
     type = db.Column(db.Enum(NoteType), nullable=False, default=NoteType.GENERAL)
-    created_at = db.Column(db.DateTime, default=now)
-    updated_at = db.Column(db.DateTime, default=now, onupdate=now)
+    created_at = db.Column(UTCDateTime, default=now)
+    updated_at = db.Column(UTCDateTime, default=now, onupdate=now)
 
     owner = db.relationship("User")
     directory = db.relationship("Directory")
@@ -111,11 +124,11 @@ class ShareLink(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     note_id = db.Column(db.Integer, db.ForeignKey("notes.id", ondelete="CASCADE"), nullable=False)
     token = db.Column(db.String(64), unique=True, nullable=False)
-    expires_at = db.Column(db.DateTime)
-    revoked_at = db.Column(db.DateTime)
-    created_at = db.Column(db.DateTime, default=now)
+    expires_at = db.Column(UTCDateTime)
+    revoked_at = db.Column(UTCDateTime)
+    created_at = db.Column(UTCDateTime, default=now)
 
-    note = db.relationship("Note", backref="share_links")
+    note = db.relationship("Note", backref=db.backref("share_links", cascade="all, delete"))
 
     def is_active(self, at):
         return self.revoked_at is None and (self.expires_at is None or self.expires_at > at)

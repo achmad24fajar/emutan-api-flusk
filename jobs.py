@@ -20,7 +20,7 @@ def send_deletion_reminders():
         logger.info("Pengingat hapus: direktori %s milik user %s akan dihapus pada %s", d.id, d.owner_id, d.delete_at)
         d.reminder_sent_at = now
 
-    db.session.commit
+    db.session.commit()
     return len(due)
 
 def run_scheduled_deletions():
@@ -42,6 +42,7 @@ def run_scheduled_deletions():
         db.session.add(DeletionAuditLog(
             user_id=d.owner_id, directory_id=d.id, note_count=note_count, trigger_type=DeletionTrigger.SCHEDULED
         ))
+        db.session.flush()
         count += 1
 
     db.session.commit()
