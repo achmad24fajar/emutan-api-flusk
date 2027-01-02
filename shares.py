@@ -17,14 +17,14 @@ def _to_dict(link):
     }
 
 def _find_owned_note(note_id):
-    return Note.query.filter_by(id=note_id, owned_id=g.user_id).first()
+    return Note.query.filter_by(id=note_id, owner_id=g.user_id).first()
 
 @bp.get("/notes/<int:note_id>/share-links")
 @login_required
 def list_share_links(note_id):
     note = _find_owned_note(note_id)
     if note is None:
-        return jsonify(error="Catatan tidak ditemukan"), 400
+        return jsonify(error="Catatan tidak ditemukan"), 404
 
     now = datetime.now(timezone.utc)
     links = [l for l in note.share_links if l.is_active(now)]
@@ -35,7 +35,7 @@ def list_share_links(note_id):
 def create_share_link(note_id):
     note = _find_owned_note(note_id)
     if note is None:
-        return jsonify(error="Catatan tidak ditemukan"), 400
+        return jsonify(error="Catatan tidak ditemukan"), 404
     if note.directory is not None and note.directory.is_private:
         return jsonify(error="Catatan di direktori private tidak bisa dibagikan"), 403
 
@@ -55,7 +55,7 @@ def create_share_link(note_id):
 @bp.delete("/share-links/<int:link_id>")
 @login_required
 def revoke_share_link(link_id):
-    link = (ShareLink.query.join(Note).filter(ShareLink.id == link.id, Note.owner_id == g.user_id).first())
+    link = (ShareLink.query.join(Note).filter(ShareLink.id == link_id, Note.owner_id == g.user_id).first())
     if link is None:
         return jsonify(error="Link tidak ditemukan"), 404
     link.revoke(datetime.now(timezone.utc))

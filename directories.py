@@ -11,7 +11,7 @@ def _to_dict(d):
     return {
         "id": d.id,
         "name": d.name,
-        "parentId": d.parentId,
+        "parentId": d.parent_id,
         "isPrivate": d.is_private,
         "deleteAt": d.delete_at.isoformat() if d.delete_at else None,
         "createdAt": d.created_at.isoformat(),
@@ -23,8 +23,8 @@ def _find_owned(dir_id):
 @bp.get("")
 @login_required
 def list_directories():
-    dirs = Directory.query.filter_by(woner_id=g.user_id).order_by(Directory.name).all()
-    return jsonify([_to_dict(d)] for d in dirs)
+    dirs = Directory.query.filter_by(owner_id=g.user_id).order_by(Directory.name).all()
+    return jsonify([_to_dict(d) for d in dirs])
 
 @bp.post("")
 @login_required
@@ -32,13 +32,13 @@ def create_directory():
     body = request.get_json(silent=True) or {}
     name = (body.get("name") or "").strip()
     if not name:
-        return jsonify(error="Nama direktori tidak boleh kosong")
+        return jsonify(error="Nama direktori tidak boleh kosong"), 400
 
     parent = None
     if body.get("parentId") is not None:
         parent = _find_owned(body["parentId"])
         if parent is None:
-            return jsonify(error="Directori induk tidak ditemukan")
+            return jsonify(error="Direktori induk tidak ditemukan"), 404
 
     from models import User
     owner = User.query.get(g.user_id)
@@ -54,7 +54,7 @@ def update_directory(dir_id):
     if d is None:
         return jsonify(error="Direktory tidak di temukan"), 404
 
-    body = request.get_json(silent=True)
+    body = request.get_json(silent=True) or {}
 
     if "name" in body and body["name"] is not None:
         name = body["name"].strip()
@@ -119,7 +119,9 @@ def schedule_deletion(dir_id):
     except ValueError:
         return jsonify(error="deleteAt harus format ISO 8601, contoh 2027-01-15T00:00:00+07:00"), 400
 
-    if delete_at <- datetime.now(timezone.utc):
+    if delete_at.tzinfo is None:
+        delete_at = delete_at.replace(tzinfo=timezone.utc)
+    if delete_at <= datetime.now(timezone.utc):
         return jsonify(error="deleteAt harus di masa depan"), 400
 
     d.schedule_deletion(delete_at)

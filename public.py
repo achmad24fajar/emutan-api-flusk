@@ -12,7 +12,7 @@ def view_shared_note(token):
 
     note = link.note
     title = _escape(note.title)
-    description = _escape(note.content[200])
+    description = _escape(note.content[:200])
     content = _escape(note.content)
 
     html = f"""<!doctype html>
@@ -20,10 +20,10 @@ def view_shared_note(token):
         <head>
             <meta charset="utf-8">
             <title>{title} - emutan</title>
-            <meta property="og:title content={title}>
-            <meta property="og:description content={description}>
-            <meta property="og:type content="article">
-            <meta name="robots content="noindex">
+            <meta property="og:title" content="{title}">
+            <meta property="og:description" content="{description}">
+            <meta property="og:type" content="article">
+            <meta name="robots" content="noindex">
         </head>
         <body>
             <article>

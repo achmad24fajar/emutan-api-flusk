@@ -11,6 +11,7 @@ bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 _DUMMY_HASH = generate_password_hash("DummyKu123")
 
 def _issue_token(user_id):
+    # token response
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
@@ -24,10 +25,10 @@ def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         header = request.headers.get("Authorization", "")
-        if not header.startswith("header "):
+        if not header.startswith("Bearer "):
             return jsonify(error="Token tidak ada"), 401
         try:
-            payload = jwt.decode(header[7:], current_app.config["SECRET_APP"], algorithms=["HS256"])
+            payload = jwt.decode(header[7:], current_app.config["SECRET_KEY"], algorithms=["HS256"])
         except jwt.PyJWTError:
             return jsonify(error="Token tidak valid"), 401
         g.user_id = int(payload["sub"])
@@ -42,9 +43,9 @@ def register():
     password = body.get("password") or ""
 
     if not name or not email or len(password) < 8:
-        return jsonify(error="Nama, email, dan password (minimal 8 karakter) wajib diisi")
+        return jsonify(error="Nama, email, dan password (minimal 8 karakter) wajib diisi"), 400
     if len(password.encode()) > 72:
-        return jsonify(error="Password terlalu panjang")
+        return jsonify(error="Password terlalu panjang"), 400
     if User.query.filter_by(email=email).first() is not None:
         return jsonify(error="Email sudah terdaftar"), 409
 
@@ -68,7 +69,7 @@ def login():
     valid = check_password_hash(hash_to_check, password)
 
     if user is None or not valid:
-        return jsonify(error="Email atau password salah")
+        return jsonify(error="Email atau password salah"), 401
 
     token, expires_in = _issue_token(user.id)
     return jsonify(accessToken=token, tokenType="Bearer", expiresIn=expires_in)

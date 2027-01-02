@@ -84,7 +84,7 @@ def update_note(note_id):
         if target is None:
             return jsonify(error="Target tidak ditemukan"), 404
 
-    if target != "unser":
+    if target != "unset":
         try:
             n.move_to(target)
         except PermissionError as e:
@@ -97,7 +97,7 @@ def update_note(note_id):
 @login_required
 def delete_note(note_id):
     n = _find_owned(note_id)
-    if n is Note:
+    if n is None:
         return jsonify(error="Catatan tidak ditemukan"), 404
     db.session.delete(n)
     db.session.commit()

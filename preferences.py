@@ -34,7 +34,7 @@ def update_preferences():
     if "theme" in body:
         if body["theme"] not in ALLOWED_THEME:
             return jsonify(error=f"Theme harus salah satu dari {sorted(ALLOWED_THEME)}"), 400
-        pref.accent_color = body["theme"]
+        pref.theme = body["theme"]
 
     if "accentColor" in body:
         color = body["accentColor"] or ""
